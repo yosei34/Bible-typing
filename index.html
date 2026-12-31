@@ -111,13 +111,16 @@ progress{accent-color:var(--shu)}
 [data-skin=sakura] .card,[data-skin=sakura] .frame,[data-skin=sakura] .bar{border-radius:16px}
 [data-skin=sakura] .frame{border:2px solid var(--line);outline:0;overflow:hidden}
 </style>
+<script>try{if(localStorage.getItem('lang')==='ja')document.documentElement.lang='ja'}catch(e){}</script>
+<style>.jaon{display:none}html[lang=ja] .jaon{display:block}html[lang=ja] .kon,html[lang=ja] .ko,html[lang=ja] .sub,html[lang=ja] #kob,html[lang=ja] details:has(#file),html[lang=ja] .card small[lang=ja]{display:none!important}</style>
 </head>
 <body>
 <main>
 <h1>일본어 성경 타자 통독</h1>
-<p style="text-align:right;margin:0"><label>디자인 <select id="skin"><option value="">일본 전통</option><option value="parch">양피지 성경책</option><option value="glass">스테인드글라스</option><option value="sakura">벚꽃 파스텔</option></select></label></p>
-<p style="border-left:4px solid #9bb83f;background:var(--paper);padding:8px 12px">일본어 본문은 <b><span lang="ja">口語訳聖書</span>(구어역)</b>입니다. 일본성서협회가 신약은 1954년, 구약은 1955년에 낸 번역으로, <span lang="ja">新改訳</span>(신개역)이나 <span lang="ja">新共同訳</span>(신공동역), <span lang="ja">聖書協会共同訳</span>(성서협회공동역)과는 표현이 다릅니다.</p>
-<p style="border-left:4px solid #2a7bcd;background:var(--paper);padding:8px 12px">저작권 문제로 이 사이트의 기본 한글 본문은 <b>개역한글판</b>(대한성서공회)을 사용합니다. 개역개정과 표현이 다를 수 있으니 양해 부탁드립니다.</p>
+<p class="jaon" style="border-left:4px solid #9bb83f;background:var(--paper);padding:8px 12px">本文は<b>口語訳聖書</b>（日本聖書協会、新約、1954年・旧約、1955年）です。新改訳・新共同訳・聖書協会共同訳とは表現が異なります。</p>
+<p style="text-align:right;margin:0"><label>言語 <select id="lang"><option value="ko">한국어</option><option value="ja">日本語</option></select></label> <label>디자인 <select id="skin"><option value="">일본 전통</option><option value="parch">양피지 성경책</option><option value="glass">스테인드글라스</option><option value="sakura">벚꽃 파스텔</option></select></label></p>
+<p class="kon" style="border-left:4px solid #9bb83f;background:var(--paper);padding:8px 12px">일본어 본문은 <b><span lang="ja">口語訳聖書</span>(구어역)</b>입니다. 일본성서협회가 신약은 1954년, 구약은 1955년에 낸 번역으로, <span lang="ja">新改訳</span>(신개역)이나 <span lang="ja">新共同訳</span>(신공동역), <span lang="ja">聖書協会共同訳</span>(성서협회공동역)과는 표현이 다릅니다.</p>
+<p class="kon" style="border-left:4px solid #2a7bcd;background:var(--paper);padding:8px 12px">저작권 문제로 이 사이트의 기본 한글 본문은 <b>개역한글판</b>(대한성서공회)을 사용합니다. 개역개정과 표현이 다를 수 있으니 양해 부탁드립니다.</p>
 <div id="board" hidden><p id="sum"></p>
 <div class="ot"><h2>구약성경</h2><div class="grid" id="g0"></div></div>
 <div class="nt"><h2>신약성경</h2><div class="grid" id="g1"></div></div></div>
@@ -161,7 +164,7 @@ const full=(i,j)=>count(i,j)===B[i][1][j].length;
 const bookFull=i=>B[i][1].every((_,j)=>full(i,j));
 function menus(){
  const fill=(id,a,s)=>{$(id).replaceChildren(...a.map((t,i)=>new Option(t,i)));$(id).value=s};
- fill('bk',B.map((x,i)=>x[2]+' · '+x[0]+(bookFull(i)?' ✓':'')),b);
+ fill('bk',B.map((x,i)=>(x[2]===x[0]?x[0]:x[2]+' · '+x[0])+(bookFull(i)?' ✓':'')),b);
  fill('ch',B[b][1].map((x,j)=>(j+1)+'장'+(full(b,j)?' ✓':'')),c);
  fill('vs',B[b][1][c].map((x,k)=>x[0]+'절'+((done[b+'.'+c]||[]).includes(k)?' ✓':'')),v);
  const n=Object.values(done).reduce((s,a)=>s+a.length,0);
@@ -352,6 +355,7 @@ $('hint').onclick=()=>{const off=$('target').classList.toggle('noruby');$('hint'
  try{
   const bin=Uint8Array.from(atob($('data').textContent),x=>x.charCodeAt(0));
   B=JSON.parse(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  if(document.documentElement.lang==='ja')B.forEach(x=>x[2]=x[0]);
   total=B.reduce((s,x)=>s+x[1].reduce((t,y)=>t+y.length,0),0);
   if(!B[b]?.[1][c]?.[v])b=c=v=0;
   try{mine=await idb('readonly',s=>s.get('ko'))||null}catch(_){}
@@ -399,6 +403,22 @@ q('rs').onclick=()=>{
   board();q('bkmsg').textContent='복원했어요';
  }catch(e){q('bkmsg').textContent='백업 코드를 확인해 주세요'}
 };
+})();
+</script>
+<script>
+(()=>{
+const L=document.getElementById('lang');let lg='ko';try{lg=localStorage.getItem('lang')||'ko'}catch(e){}
+L.value=lg;L.onchange=()=>{try{localStorage.setItem('lang',L.value)}catch(e){}location.reload()};
+if(lg!=='ja')return;
+document.title='日本語聖書タイピング通読';
+const D={'일본어 성경 타자 통독':'日本語聖書タイピング通読','디자인':'デザイン','일본 전통':'日本の伝統','양피지 성경책':'羊皮紙の聖書','스테인드글라스':'ステンドグラス','벚꽃 파스텔':'桜パステル','구약성경':'旧約聖書','신약성경':'新約聖書','← 책 목록':'← 書名一覧','장 단위로 통독':'章ごとに通読','절 단위로 통독':'節ごとに通読','작은 글자':'小さい文字','보통 글자':'標準の文字','큰 글자':'大きい文字','밝은/어두운 배경':'明るい/暗い背景','후리가나 숨기기':'ふりがなを隠す','후리가나 보기':'ふりがなを表示','통독 타수':'入力速度','💾 중간 저장':'💾 途中保存','이전 장':'前の章','다음 장':'次の章','이전 절':'前の節','다음 절':'次の節','진도 백업·복원':'進捗のバックアップ・復元','백업 코드 만들기':'バックアップコードを作成','복원':'復元','통독전':'未読','통독완료':'通読済','복사했어요':'コピーしました','아래 글을 직접 복사해 주세요':'下の文章を手動でコピーしてください','복원했어요':'復元しました','백업 코드를 확인해 주세요':'バックアップコードを確認してください','본문을 불러오는 중…':'本文を読み込み中…','아직 안 친 줄이 있어요':'まだ打っていない行があります','한 줄을 맞게 치면 다음 줄로 넘어갑니다(IME 변환은 Enter로 확정). 진도는 자동 저장돼요.':'1行正しく打つと次の行へ進みます（IMEの変換はEnterで確定）。進捗は自動で保存されます。'};
+const R=[[/^본문: 口語訳聖書\(1954\/1955\).*$/,'本文: 口語訳聖書（1954/1955）'],[/^(.+?) (\d+)장 \(.*\)$/,'$1 $2章'],[/^([\d–]+)절 \/ 총 (\d+)절 · (\d+)장 \/ 총 (\d+)장$/,'$1節 / 全$2節 ・ $3章 / 全$4章'],[/^전체 ([\d,]+)절 중 ([\d,]+)절 통독 \(([\d.]+)%\)(, 이 장 (\d+) \/ (\d+))?$/,(m,a,b,c,d,e,f)=>`全${a}節中${b}節通読 (${c}%)`+(e?`、この章 ${e} / ${f}`:'')],[/^이어서 /,'続き '],[/^(\d+)장( ✓)?$/,'$1章$2'],[/^([\d–]+)절( ✓)?$/,'$1節$2'],[/^\[([\d–]+)절\]$/,'[$1節]'],[/분당 (\d+)자/,'毎分$1字'],[/이 장을 다 쳐어요!/,'この章を打ち終えました！'],[/저장했어요/,'保存しました'],[/(\d+)장은 (\d+)개 절이 완료로 기록됐어요\./,'$1章は$2節が完了として記録されました。'],[/다 치지 않은 (.+?)은 처음부터 다시 써 주세요\./,'未完了の$1は最初から打ち直してください。'],[/저장하지 못했어요\..*$/,'保存できませんでした。下の「進捗のバックアップ」でコードを保管してください。'],[/(\d+)절/g,'$1節']];
+function tr(s){const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),c=m[2];if(!c)return s;let o=D[c]??c;if(o===c)for(const [r,t] of R)o=o.replace(r,t);return m[1]+o+m[3]}
+let busy=false;
+function run(root){busy=true;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(SCRIPT|STYLE|TEXTAREA|RT|RUBY)$/.test(n.parentNode.nodeName)||n.parentNode.closest?.('.ko')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+const a=[];while(w.nextNode())a.push(w.currentNode);for(const n of a){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}busy=false}
+run(document.body);
+new MutationObserver(()=>{if(!busy)run(document.body)}).observe(document.body,{childList:true,subtree:true,characterData:true});
 })();
 </script>
 </body>
