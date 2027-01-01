@@ -138,7 +138,7 @@ progress{accent-color:var(--shu)}
 <div id="board" hidden><p id="sum"></p>
 <div class="ot"><h2>구약성경</h2><div class="grid" id="g0"></div></div>
 <div class="nt"><h2>신약성경</h2><div class="grid" id="g1"></div></div></div>
-<div id="practice" hidden><p><button id="back">← 책 목록</button></p>
+<div id="practice" hidden><p><button id="back">← 책 목록</button> <button id="again">↺ 이 책 다시 통독하기</button> <small id="againmsg" role="status"></small></p>
 <div class="row bar"><select id="bk" aria-label="책"></select><select id="ch" aria-label="장"></select><select id="vs" aria-label="절"></select>
 <select id="mode" aria-label="통독 단위"><option value="c">장 단위로 통독</option><option value="v">절 단위로 통독</option></select>
 <select id="size" aria-label="글자 크기"><option value="1.2rem">작은 글자</option><option value="1.45rem" selected>보통 글자</option><option value="1.8rem">큰 글자</option></select></div>
@@ -172,7 +172,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const skip=/[\s、。「」『』〔〕，．,.!?！？・：；（）()]/g;
 const norm=s=>s.normalize('NFKC').replace(skip,'');
-let B,[b,c,v]=load('at',[0,0,0]),done=load('done',{}),ime=false,start=0,total=0,toks=[];
+let B,[b,c,v]=load('at',[0,0,0]),done=load('done',{}),rounds=load('rounds',{}),ime=false,start=0,total=0,toks=[];
 const count=(i,j)=>(done[i+'.'+j]||[]).length;
 const full=(i,j)=>count(i,j)===B[i][1][j].length;
 const bookFull=i=>B[i][1].every((_,j)=>full(i,j));
@@ -252,7 +252,8 @@ function board(){
   else if(n){st.textContent=(n/sum*100).toFixed(2)+'%';st.classList.add('part');st.style.setProperty('--p',n/sum*100+'%')}
   else st.textContent='통독전';
   card.append(name,ja);
-  if(at&&n<sum){const w=document.createElement('small');w.textContent=`이어서 ${at[0]+1}:${x[1][at[0]]?.[at[1]]?.[0]??1}`;card.append(w)}
+  {const rc=(rounds[i]||0)+(n===sum?1:0);if(rc){const r=document.createElement('small');r.textContent=`완독 ${rc}회`;card.append(r)}}
+  if(at&&n&&n<sum){const w=document.createElement('small');w.textContent=`이어서 ${at[0]+1}:${x[1][at[0]]?.[at[1]]?.[0]??1}`;card.append(w)}
   card.append(st);
   card.onclick=()=>{b=i;[c,v]=load('last.'+i,[0,0]);if(!x[1][c]?.[v])c=v=0;$('board').hidden=true;$('practice').hidden=false;document.querySelector('main').classList.remove('wide');show();scrollTo(0,0)};
   grids[i<39?0:1].push(card);
@@ -401,7 +402,7 @@ q('savebtn').onclick=()=>{
  lines.find(l=>!l.ok)?.input.focus();
 };
 q('mk').onclick=async()=>{
- const data={done,at:[b,c,v],more:{}};
+ const data={done,rounds,at:[b,c,v],more:{}};
  try{keep();for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^(last\.|draft2\.)/.test(k))data.more[k]=localStorage.getItem(k)}}catch(e){}
  q('code').value=JSON.stringify(data);q('code').select();
  try{await navigator.clipboard.writeText(q('code').value);q('bkmsg').textContent='복사했어요'}catch(e){q('bkmsg').textContent='아래 글을 직접 복사해 주세요'}
@@ -411,6 +412,8 @@ q('rs').onclick=()=>{
  try{
   const d=JSON.parse(q('code').value);if(!d.done||!Array.isArray(d.at))throw 0;
   for(const k in d.done)done[k]=[...new Set([...(done[k]||[]),...d.done[k]])];
+  for(const k in d.rounds||{})rounds[k]=Math.max(rounds[k]||0,d.rounds[k]);
+  try{localStorage.setItem('rounds',JSON.stringify(rounds))}catch(e){}
   [b,c,v]=d.at;if(!B[b]?.[1][c]?.[v])b=c=v=0;
   lines=[];
   try{for(const k in d.more||{})if(/^(last\.|draft2\.)/.test(k))localStorage.setItem(k,d.more[k]);localStorage.setItem('done',JSON.stringify(done));localStorage.setItem('at',JSON.stringify([b,c,v]))}catch(e){}
@@ -421,12 +424,30 @@ q('rs').onclick=()=>{
 </script>
 <script>
 (()=>{
+const a=document.getElementById('again'),m=document.getElementById('againmsg'),idle=a.textContent;let t=0,armed=false;
+const disarm=()=>{armed=false;a.textContent=idle;clearTimeout(t)};
+a.onclick=()=>{
+ if(!B)return;
+ if(!armed){armed=true;a.textContent='정말 초기화할까요? 한 번 더 누르세요';t=setTimeout(disarm,6000);return}
+ disarm();
+ const full=B[b][1].every((_,j)=>(done[b+'.'+j]||[]).length===B[b][1][j].length);
+ if(full)rounds[b]=(rounds[b]||0)+1;
+ B[b][1].forEach((_,j)=>{delete done[b+'.'+j]});
+ try{localStorage.setItem('done',JSON.stringify(done));localStorage.setItem('rounds',JSON.stringify(rounds));
+  const rm=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(new RegExp('^draft2\\.[cv]\\.'+b+'\\.').test(k)||k==='last.'+b)rm.push(k)}rm.forEach(k=>localStorage.removeItem(k))}catch(e){}
+ c=0;v=0;show();
+ m.textContent=full?`${rounds[b]}회 완독으로 기록하고 처음부터 시작해요.`:'진도를 지우고 처음부터 시작해요.';
+};
+})();
+</script>
+<script>
+(()=>{
 const L=document.getElementById('lang');let lg='ko';try{lg=localStorage.getItem('lang')||'ko'}catch(e){}
 L.value=lg;L.onchange=()=>{try{localStorage.setItem('lang',L.value)}catch(e){}location.reload()};
 if(lg!=='ja')return;
 document.title='日本語聖書タイピング通読';
-const D={'일본어 성경 타자 통독':'日本語聖書タイピング通読','디자인':'デザイン','일본 전통':'日本の伝統','양피지 성경책':'羊皮紙の聖書','스테인드글라스':'ステンドグラス','벚꽃 파스텔':'桜パステル','불꽃 타오름':'燃える炎','구약성경':'旧約聖書','신약성경':'新約聖書','← 책 목록':'← 書名一覧','장 단위로 통독':'章ごとに通読','절 단위로 통독':'節ごとに通読','작은 글자':'小さい文字','보통 글자':'標準の文字','큰 글자':'大きい文字','밝은/어두운 배경':'明るい/暗い背景','후리가나 숨기기':'ふりがなを隠す','후리가나 보기':'ふりがなを表示','통독 타수':'入力速度','💾 중간 저장':'💾 途中保存','이전 장':'前の章','다음 장':'次の章','이전 절':'前の節','다음 절':'次の節','진도 백업·복원':'進捗のバックアップ・復元','백업 코드 만들기':'バックアップコードを作成','복원':'復元','통독전':'未読','통독완료':'通読済','복사했어요':'コピーしました','아래 글을 직접 복사해 주세요':'下の文章を手動でコピーしてください','복원했어요':'復元しました','백업 코드를 확인해 주세요':'バックアップコードを確認してください','본문을 불러오는 중…':'本文を読み込み中…','아직 안 친 줄이 있어요':'まだ打っていない行があります','한 줄을 맞게 치면 다음 줄로 넘어갑니다(IME 변환은 Enter로 확정). 진도는 자동 저장돼요.':'1行正しく打つと次の行へ進みます（IMEの変換はEnterで確定）。進捗は自動で保存されます。'};
-const R=[[/^본문: 口語訳聖書\(1954\/1955\).*$/,'本文: 口語訳聖書（1954/1955）'],[/^(.+?) (\d+)장 \(.*\)$/,'$1 $2章'],[/^([\d–]+)절 \/ 총 (\d+)절 · (\d+)장 \/ 총 (\d+)장$/,'$1節 / 全$2節 ・ $3章 / 全$4章'],[/^전체 ([\d,]+)절 중 ([\d,]+)절 통독 \(([\d.]+)%\)(, 이 장 (\d+) \/ (\d+))?$/,(m,a,b,c,d,e,f)=>`全${a}節中${b}節通読 (${c}%)`+(e?`、この章 ${e} / ${f}`:'')],[/^이어서 /,'続き '],[/^(\d+)장( ✓)?$/,'$1章$2'],[/^([\d–]+)절( ✓)?$/,'$1節$2'],[/^\[([\d–]+)절\]$/,'[$1節]'],[/분당 (\d+)자/,'毎分$1字'],[/이 장을 다 쳐어요!/,'この章を打ち終えました！'],[/저장했어요/,'保存しました'],[/(\d+)장은 (\d+)개 절이 완료로 기록됐어요\./,'$1章は$2節が完了として記録されました。'],[/다 치지 않은 (.+?)은 처음부터 다시 써 주세요\./,'未完了の$1は最初から打ち直してください。'],[/저장하지 못했어요\..*$/,'保存できませんでした。下の「進捗のバックアップ」でコードを保管してください。'],[/(\d+)절/g,'$1節']];
+const D={'일본어 성경 타자 통독':'日本語聖書タイピング通読','디자인':'デザイン','일본 전통':'日本の伝統','양피지 성경책':'羊皮紙の聖書','스테인드글라스':'ステンドグラス','벚꽃 파스텔':'桜パステル','불꽃 타오름':'燃える炎','구약성경':'旧約聖書','신약성경':'新約聖書','← 책 목록':'← 書名一覧','장 단위로 통독':'章ごとに通読','절 단위로 통독':'節ごとに通読','작은 글자':'小さい文字','보통 글자':'標準の文字','큰 글자':'大きい文字','밝은/어두운 배경':'明るい/暗い背景','후리가나 숨기기':'ふりがなを隠す','후리가나 보기':'ふりがなを表示','통독 타수':'入力速度','💾 중간 저장':'💾 途中保存','이전 장':'前の章','다음 장':'次の章','이전 절':'前の節','다음 절':'次の節','진도 백업·복원':'進捗のバックアップ・復元','백업 코드 만들기':'バックアップコードを作成','복원':'復元','↺ 이 책 다시 통독하기':'↺ この書をもう一度通読','정말 초기화할까요? 한 번 더 누르세요':'本当にリセットしますか？もう一度押してください','진도를 지우고 처음부터 시작해요.':'進捗を消して最初から始めます。','통독전':'未読','통독완료':'通読済','복사했어요':'コピーしました','아래 글을 직접 복사해 주세요':'下の文章を手動でコピーしてください','복원했어요':'復元しました','백업 코드를 확인해 주세요':'バックアップコードを確認してください','본문을 불러오는 중…':'本文を読み込み中…','아직 안 친 줄이 있어요':'まだ打っていない行があります','한 줄을 맞게 치면 다음 줄로 넘어갑니다(IME 변환은 Enter로 확정). 진도는 자동 저장돼요.':'1行正しく打つと次の行へ進みます（IMEの変換はEnterで確定）。進捗は自動で保存されます。'};
+const R=[[/^본문: 口語訳聖書\(1954\/1955\).*$/,'本文: 口語訳聖書（1954/1955）'],[/^(.+?) (\d+)장 \(.*\)$/,'$1 $2章'],[/^([\d–]+)절 \/ 총 (\d+)절 · (\d+)장 \/ 총 (\d+)장$/,'$1節 / 全$2節 ・ $3章 / 全$4章'],[/^전체 ([\d,]+)절 중 ([\d,]+)절 통독 \(([\d.]+)%\)(, 이 장 (\d+) \/ (\d+))?$/,(m,a,b,c,d,e,f)=>`全${a}節中${b}節通読 (${c}%)`+(e?`、この章 ${e} / ${f}`:'')],[/^이어서 /,'続き '],[/^(\d+)장( ✓)?$/,'$1章$2'],[/^([\d–]+)절( ✓)?$/,'$1節$2'],[/^\[([\d–]+)절\]$/,'[$1節]'],[/분당 (\d+)자/,'毎分$1字'],[/이 장을 다 쳐어요!/,'この章を打ち終えました！'],[/저장했어요/,'保存しました'],[/(\d+)장은 (\d+)개 절이 완료로 기록됐어요\./,'$1章は$2節が完了として記録されました。'],[/다 치지 않은 (.+?)은 처음부터 다시 써 주세요\./,'未完了の$1は最初から打ち直してください。'],[/저장하지 못했어요\..*$/,'保存できませんでした。下の「進捗のバックアップ」でコードを保管してください。'],[/^완독 (\d+)회$/,'通読$1回'],[/^(\d+)회 완독으로 기록하고 처음부터 시작해요\.$/,'$1回目の通読を記録して、最初から始めます。'],[/(\d+)절/g,'$1節']];
 function tr(s){const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),c=m[2];if(!c)return s;let o=D[c]??c;if(o===c)for(const [r,t] of R)o=o.replace(r,t);return m[1]+o+m[3]}
 let busy=false;
 function run(root){busy=true;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(SCRIPT|STYLE|TEXTAREA|RT|RUBY)$/.test(n.parentNode.nodeName)||n.parentNode.closest?.('.ko')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
